@@ -14,25 +14,31 @@ I built the environment, validated the intended network rules, investigated appl
 
 ## Architecture
 
+
 ```mermaid
 flowchart LR
-    Admin[Administrator] -->|Browser-based SSH| Bastion[Azure Bastion Developer]
-    subgraph Azure[Azure: Canada Central]
-      subgraph VNet[vnet-cloudsupport-01 | 10.20.0.0/16]
-        subgraph Client[snet-client | 10.20.2.0/24]
-          C[vm-client-01<br/>10.20.2.4<br/>curl + health-check script]
+    Admin["Administrator"]
+    Bastion["Azure Bastion Developer"]
+
+    subgraph Azure["Azure Canada Central"]
+        subgraph VNet["vnet-cloudsupport-01 (10.20.0.0/16)"]
+            subgraph ClientSubnet["snet-client (10.20.2.0/24)"]
+                Client["vm-client-01 (10.20.2.4)"]
+            end
+            subgraph AppSubnet["snet-app (10.20.1.0/24)"]
+                NSG["nsg-app (TCP 8080 rules)"]
+                App["vm-app-01 (10.20.1.4:8080)"]
+            end
         end
-        subgraph App[snet-app | 10.20.1.0/24]
-          N[nsg-app<br/>TCP 8080 allow/deny rules]
-          A[vm-app-01<br/>10.20.1.4:8080<br/>Python HTTP server]
-          N --> A
-        end
-      end
     end
-    Bastion -. SSH .-> C
-    Bastion -. SSH .-> A
-    C -->|HTTP TCP/8080, tested| N
+
+    Admin --> Bastion
+    Bastion -.-> Client
+    Bastion -.-> App
+    Client -->|"HTTP 8080"| App
+    NSG -.-> App
 ```
+
 
 - **Virtual network:** `10.20.0.0/16`, with separate `snet-client` (`10.20.2.0/24`) and `snet-app` (`10.20.1.0/24`) subnets.
 - **Compute:** Two Ubuntu Server 24.04 ARM64 VMs, `Standard_B2pts_v2`, using **private IP addresses only**. SSH administration used **Azure Bastion Developer**.
